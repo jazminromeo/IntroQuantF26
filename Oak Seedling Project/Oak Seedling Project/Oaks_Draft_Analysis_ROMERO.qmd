@@ -15,6 +15,10 @@ Something here about the project.
 library(tidyverse)
 
 library(readxl) 
+
+library(ggplot2)
+
+library(grid)
 ```
 
 ### Load data
@@ -35,50 +39,6 @@ SPAD_Data_Raw <-
              sheet = "SPAD", 
              na = "NA")
 SPAD_Data_Raw
-```
-
-## Summary Table
-
-### Raw Height Data
-
-```{r}
-# summarize raw height data
-summary(Height_Data_Raw)
-```
-
-### Clean Height Data
-
-```{r}
-# summarize clean height data
-summary(Height_Data_Clean)
-```
-
-### Raw Soil Moisture Data
-
-```{r}
-# summarize raw Soil Moisture data
-summary(Moist_Data_Raw)
-```
-
-### Clean Soil Moisture Data
-
-```{r}
-# summarize clean Soil Moisture data
-summary(Moist_Data_Clean)
-```
-
-### Raw SPAD Data
-
-```{r}
-# summarize raw SPAD data
-summary(SPAD_Data_Raw)
-```
-
-### Clean SPAD Data
-
-```{r}
-# summarize clean SPAD data
-summary(SPAD_Data_Clean)
 ```
 
 ## Data Cleaning
@@ -190,9 +150,53 @@ SPAD_Data_Clean <- SPAD_Data_Raw |>
 SPAD_Data_Clean
 ```
 
+## Summary Table
+
+### Raw Height Data
+
+```{r}
+# summarize raw height data
+summary(Height_Data_Raw)
+```
+
+### Clean Height Data
+
+```{r}
+# summarize clean height data
+summary(Height_Data_Clean)
+```
+
+### Raw Soil Moisture Data
+
+```{r}
+# summarize raw Soil Moisture data
+summary(Moist_Data_Raw)
+```
+
+### Clean Soil Moisture Data
+
+```{r}
+# summarize clean Soil Moisture data
+summary(Moist_Data_Clean)
+```
+
+### Raw SPAD Data
+
+```{r}
+# summarize raw SPAD data
+summary(SPAD_Data_Raw)
+```
+
+### Clean SPAD Data
+
+```{r}
+# summarize clean SPAD data
+summary(SPAD_Data_Clean)
+```
+
 ## ANOVA
 
-### Does soil moisture treatment influence leaf chlorophyll content (SPAD)? Does leaf chlorophyll content change between October 8th, 2026, and October 15th, 2026? Is there an interaction effect between the soil moisture treatment and the date on SPAD?
+### Question: Does soil moisture treatment influence leaf chlorophyll content (SPAD)? Does leaf chlorophyll content change between October 8th, 2026, and October 15th, 2026? Is there an interaction effect between the soil moisture treatment and the date on SPAD?
 
 Null Hypothesis (H0): There is no significant difference in mean leaf chlorophyll content (SPAD) across different soil moisture treatments, dates, or their interaction.
 
@@ -226,44 +230,117 @@ TukeyHSD(model_SPAD_aov)
 ```
 
 ```{r}
-# nice figure
+# table 2
+## table 1 is summary statistics which is at the bottom of this qmd file
 
-# calculate the summary statistics
-SPAD_summary <- SPAD_Data_Clean |> 
-  group_by(Date, Treatment) |> 
-  summarise(
-    mean = mean(Leaf_Average), 
-    se = sd(Leaf_Average) / sqrt(length(Leaf_Average)),
+# two-way ANOVA table
+## copying and pasting this from above to easily paste into my paper
+summary(model_SPAD_aov)
+
+## table title:
+
+## caption:
+```
+
+```{r}
+# copying and pasting tukey test results from above for easier access
+TukeyHSD(model_SPAD_aov)
+```
+
+```{r}
+# fig 1
+## summarize SPAD_Data_Clean to calculate mean and standard error per date and treatment
+SPAD_summary <- SPAD_Data_Clean |>
+  group_by(Date, Treatment) |>
+  summarize(
+    mean = mean(Leaf_Average, na.rm = TRUE),
+    se = sd(Leaf_Average, na.rm = TRUE) / sqrt(sum(!is.na(Leaf_Average))),
     .groups = "drop"
   )
 
-# bar chart
+## assign exact Tukey HSD letters matching SPAD_summary row order
+### (assumes SPAD_summary is grouped by date, then treatment: AC, DT, NR, OA)
+SPAD_summary <- SPAD_summary |>
+  mutate(
+    Date_chr = as.character(Date),
+    sig_letter = case_when(
+      Date_chr == "2026-10-08" & Treatment == "AC" ~ "a",
+      Date_chr == "2026-10-15" & Treatment == "AC" ~ "b",
+      TRUE ~ "ab"
+    )
+  )
+
+## leaf chlorophyll content (SPAD) of Quercus agrifolia across microhabitat treatments before and after rainfall
 ggplot(SPAD_summary) + 
-  aes(x = Date, y = mean, fill = Treatment) + 
-  geom_col(position = "dodge") + 
+  aes(x = factor(Date_chr), y = mean, fill = Treatment) + 
+  geom_col(position = position_dodge(0.9)) + 
   geom_errorbar(aes(ymin = mean - se, ymax = mean + se),
                 position = position_dodge(0.9), width = 0.2) +
+  geom_text(
+    aes(
+      label = sig_letter,
+      y = ifelse(is.na(se), mean, mean + se),
+      group = Treatment
+    ),
+    position = position_dodge(0.9),
+    vjust = -0.6,
+    size = 3.5
+  ) +
+  scale_x_discrete(
+    labels = c("2026-10-08" = "Oct 8, 2026", "2026-10-15" = "Oct 15, 2026")
+  ) +
+  scale_fill_manual(
+    values = c(
+      "AC" = "#2D5A27", # deep oak green
+      "DT" = "#8C6239", # warm downed-wood brown
+      "NR" = "#76A08A", # muted sage green
+      "OA" = "#D9A441"  # sunlit goldenrod
+    )
+  ) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.12))) +
   labs(
+    title = expression(
+      atop(
+        textstyle("Leaf chlorophyll content (SPAD) of " * italic("Quercus agrifolia") * " saplings"),
+        textstyle("across microhabitat treatments before and after rainfall")
+      )
+    ),
     x = "Sampling Date",
     y = "Mean Leaf Chlorophyll Content (SPAD)",
     fill = "Treatment"
   ) +
-  theme_classic()
+  theme_classic() +
+  theme(
+    plot.title = element_text(hjust = 0.5, margin = margin(t = 5, b = 20)),
+    plot.margin = margin(t = 15, r = 20, b = 55, l = 10)
+  )
 
-## Treatments
-# AC = adult/mature canopy
-# DT = downed tree
-# NR = naturally recruited
-# OS = open space
-
-
-
-##### GO BACK AND FIX THIS
+# print the plot and create a caption that is pushed to the left neatly
+grid.text(
+  label = expression(bold("Figure 1.") * " Bars represent mean leaf chlorophyll content (SPAD " %+-% " 1 SE) of " * italic("Quercus agrifolia") * " saplings"),
+  x = 0.04, y = 0.135, just = "left", gp = gpar(fontsize = 9)
+)
+grid.text(
+  label = "measured on October 8 (pre-rainfall) and October 15, 2026 (post-rainfall) across four microhabitat",
+  x = 0.04, y = 0.107, just = "left", gp = gpar(fontsize = 9)
+)
+grid.text(
+  label = "treatments at Limestone Canyon, California: adult oak canopy (AC), downed tree (DT), naturally",
+  x = 0.04, y = 0.079, just = "left", gp = gpar(fontsize = 9)
+)
+grid.text(
+  label = expression("recruited control (NR), and open area (OA). SPAD differed significantly by date (two-way ANOVA, " * italic("p") * " = 0.015);"),
+  x = 0.04, y = 0.051, just = "left", gp = gpar(fontsize = 9)
+)
+grid.text(
+  label = expression("different letters above bars indicate significant pairwise differences (Tukey's HSD, " * italic("p") * " < 0.05)."),
+  x = 0.04, y = 0.023, just = "left", gp = gpar(fontsize = 9)
+)
 ```
 
 ## Regression
 
-### Does sapling height predict the total leaf count of an individual sapling?
+### Question: Does sapling height predict the total leaf count of an individual sapling?
 
 Null hypothesis (H0): Sapling height does not significantly predict leaf count. Taller saplings do not systematically have more or fewer leaves than shorter saplings (the true population slope is equal to zero).
 
@@ -329,72 +406,71 @@ Rsq
 ```
 
 ```{r}
-# nice figure
-
-# plot dat regression
-Height_plot <- ggplot(Reg_Data) + 
-  aes(Seedling_Ht_cm, Num_leaves) +
-  geom_point() +
-  geom_smooth(method = "lm", se = FALSE) +
-  labs(
-    x = "Seedling Height (cm)",
-    y = "Total Leaf Count"
-  )
-
-Height_plot
-```
-
-```{r}
-# table for paper
-
-# nice figure
-
-# calculate the summary statistics
-SPAD_summary <- SPAD_Data_Clean |> 
-  group_by(Date, Treatment) |> 
-  summarise(
-    mean = mean(Leaf_Average, na.rm = TRUE), 
-    se = sd(Leaf_Average, na.rm = TRUE) / sqrt(sum(!is.na(Leaf_Average))),
-    .groups = "drop"
-  )
-
-# bar chart
-ggplot(SPAD_summary) + 
-  aes(x = Date, y = mean, fill = Treatment) + 
-  geom_col(position = "dodge") + 
-  geom_errorbar(aes(ymin = mean - se, ymax = mean + se),
-                position = position_dodge(0.9), width = 0.2) +
-  labs(
-    title = "Leaf chlorophyll content (SPAD) of Quercus agrifolia saplings
-    across microhabitat treatments before and after rainfall",
-    x = "Sampling Date",
-    y = "Mean Leaf Chlorophyll Content (SPAD)",
-    fill = "Treatment"
-  ) +
-  theme_classic()
-```
-
-```{r}
 # fig 2
-
-Height_plot <- ggplot(Reg_Data) + 
-  aes(Seedling_Ht_cm, Num_leaves) +
-  geom_point() +
-  geom_smooth(method = "lm", se = TRUE) +
+## relationship between sapling height and total leaf count in Quercus agrifolia
+Height_plot <- ggplot(Reg_Data) +
+  aes(x = Seedling_Ht_cm, y = Num_leaves) +
+  geom_point(color = "#2D5A27", alpha = 0.8, size = 2.5) +
+  # inserting two colors from figure 1 to match
+  geom_smooth(method = "lm", se = TRUE, color = "#8C6239", fill = "#76A08A", alpha = 0.25) +
+  annotate(
+    "text",
+    x = -Inf, y = Inf,
+    label = "italic(y) == 1.07 * italic(x) - 2.90",
+    parse = TRUE,
+    hjust = -0.15, vjust = 1.8,
+    size = 3.8, color = "#222222"
+  ) +
+  scale_y_continuous(expand = expansion(mult = c(0.05, 0.12))) +
   labs(
-    title = "Sapling Height vs. Total Leaf Count in Q. agrifolia", 
-    x = "Seedling Height (cm)",
+    title = expression(
+      atop(
+        textstyle("Relationship between sapling height and total leaf count in " * italic("Quercus agrifolia")),
+        textstyle("across microhabitat treatments at Limestone Canyon")
+      )
+    ),
+    x = "Sapling Height (cm)",
     y = "Total Leaf Count"
   ) +
-  theme_classic()
+  theme_classic() +
+  theme(
+    plot.title = element_text(hjust = 0.5, margin = margin(t = 5, b = 20)),
+    plot.margin = margin(t = 15, r = 20, b = 68, l = 10)
+  )
 
+# print the plot and create a caption that is pushed to the left neatly
 Height_plot
+
+grid.text(
+  label = expression(bold("Figure 2.") * " Positive linear relationship between sapling height (cm) and total leaf count in surviving"),
+  x = 0.04, y = 0.16, just = "left", gp = gpar(fontsize = 9)
+)
+grid.text(
+  label = expression(italic("Quercus agrifolia") * " saplings in Limestone Canyon, California (" * italic("n") * " = 41 observations). The solid line indicates"),
+  x = 0.04, y = 0.128, just = "left", gp = gpar(fontsize = 9)
+)
+grid.text(
+  label = expression("the fitted ordinary least squares regression (" * italic("y") == 1.07 * italic("x") - 2.90 * ", " * italic("R")^2 * " = 0.52, " * italic("p") * " < 0.001), and the shaded"),
+  x = 0.04, y = 0.096, just = "left", gp = gpar(fontsize = 9)
+)
+grid.text(
+  label = "band represents the 95% confidence interval.",
+  x = 0.04, y = 0.064, just = "left", gp = gpar(fontsize = 9)
+)
 ```
 
-```{r}
-# table
+## Additional Table for Paper
 
-# 2. Clean & Standardize All Three Datasets
+The code below represents the summary statistics table that I will be displaying in my paper. The table will be created in Google Sheets and pasted onto my paper afterwards.
+
+### Summary Statistics
+
+```{r}
+## table title: Soil Moisture, Leaf Chlorophyll, and Quercus agrifolia Sapling Height Across Microhabitats Before and After Rainfall
+
+## caption (which will be typed straight into the doc): Table 1. Sample size (n) and mean ± 1 SE for soil volumetric water content (VWC, %), leaf chlorophyll content (SPAD), and Quercus agrifolia sapling height (cm) before (October 8, 2026; n = 24) and after (October 15, 2026; n = 33) rainfall across three microhabitats at Limestone Canyon, California: adult oak canopy (AC), downed tree (DT), and naturally recruited control (NR). NA indicates soil VWC was not recorded in NR plots on October 15, 2026.
+
+#ensure all datasets are clean
 Height_Data_Clean <- Height_Data_Raw |> 
   filter(Dead_Alive == "Alive", !is.na(Seedling_Ht_cm)) |> 
   mutate(
@@ -429,7 +505,7 @@ SPAD_Data_Clean <- SPAD_Data_Raw |>
     Leaf_Average = rowMeans(across(Leaf1:Leaf6), na.rm = TRUE)
   )
 
-# 3. Summarize Each Variable
+# summarize variables
 VWC_table <- Moist_Data_Clean |> 
   group_by(Date, Treatment) |> 
   summarise(
@@ -455,7 +531,7 @@ Height_table <- Height_Data_Clean |>
     .groups = "drop"
   )
 
-# 4. Build & Print Final Table 1
+# print table
 Table_1 <- Height_table |> 
   left_join(VWC_table, by = c("Date", "Treatment")) |> 
   left_join(SPAD_summary, by = c("Date", "Treatment")) |> 
@@ -467,5 +543,4 @@ Table_1 <- Height_table |>
   select(Date, Treatment, n, `Soil VWC (%)`, `Leaf SPAD`, `Sapling Height (cm)`)
 
 knitr::kable(Table_1)
-
 ```
