@@ -1,13 +1,17 @@
 ---
-title: "Oak Seedling Draft Analysis"
+title: "Oak Seedling Final Analysis"
 author: "Jaz Romero"
 format: html
 editor: visual
 ---
 
-## Oak Seedling Draft Analysis
+## Oak Seedling Final Analysis
 
-Something here about the project.
+### Project Summary
+
+The Oak Sapling Restoration and Monitoring project analyzes how protective microhabitats, natural rainfall, and plant structure influence the early growth and health of coast live oak (*Quercus agrifolia*) saplings at a restoration site in Limestone Canyon, California. Using field data collected across eight replicate blocks before and after a natural rain event in October 2026, the following analysis evaluates soil moisture (VWC), leaf chlorophyll content (SPAD), sapling height, and leaf count across three microhabitat treatments (adult oak canopy, downed trees, open areas) and naturally recruited controls. A two-way ANOVA with Tukey HSD post-hoc tests and simple linear regression demonstrate how overhead canopy rainfall interception shapes soil moisture availability and how early vertical growth drives leaf capacity.
+
+The fieldwork for this project was conduct in Dr. Sarah Kimball's ecology course. The data was then analyzed for Dr. Amy King-Henry's introductory statistics course.
 
 ### Load packages
 
@@ -194,11 +198,9 @@ summary(SPAD_Data_Raw)
 summary(SPAD_Data_Clean)
 ```
 
-## Table for Paper
+## Summary Statistics
 
 The code below represents the summary statistics table that I will be displaying in my paper. The table will be created in Google Sheets and pasted onto my paper afterwards.
-
-### Summary Statistics
 
 ```{r}
 ## table title: Soil Moisture, Leaf Chlorophyll, and Quercus agrifolia Sapling Height Across Microhabitats Before and After Rainfall
