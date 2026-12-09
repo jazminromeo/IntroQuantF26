@@ -194,6 +194,92 @@ summary(SPAD_Data_Raw)
 summary(SPAD_Data_Clean)
 ```
 
+## Table for Paper
+
+The code below represents the summary statistics table that I will be displaying in my paper. The table will be created in Google Sheets and pasted onto my paper afterwards.
+
+### Summary Statistics
+
+```{r}
+## table title: Soil Moisture, Leaf Chlorophyll, and Quercus agrifolia Sapling Height Across Microhabitats Before and After Rainfall
+
+## caption (which will be typed straight into the doc): Table 1. Sample size (n) and mean ± 1 SE for soil volumetric water content (VWC, %), leaf chlorophyll content (SPAD), and Quercus agrifolia sapling height (cm) before (October 8, 2026; n = 24) and after (October 15, 2026; n = 33) rainfall across three microhabitats at Limestone Canyon, California: adult oak canopy (AC), downed tree (DT), and naturally recruited control (NR). NA indicates soil VWC was not recorded in NR plots on October 15, 2026.
+
+#ensure all datasets are clean
+Height_Data_Clean <- Height_Data_Raw |> 
+  filter(Dead_Alive == "Alive", !is.na(Seedling_Ht_cm)) |> 
+  mutate(
+    Date = as.character(as.Date(Date)),
+    Treatment = trimws(as.character(Treatment)),
+    Treatment = ifelse(Treatment == "OS", "OA", Treatment),
+    Treatment = factor(Treatment, levels = c("AC", "DT", "NR", "OA"))
+  )
+
+Moist_Data_Clean <- Moist_Data_Raw |> 
+  mutate(
+    Date = as.character(as.Date(Date)),
+    Date = ifelse(Date != "2026-10-08", "2026-10-15", Date),
+    Treatment = trimws(as.character(Treatment)),
+    Treatment = ifelse(Treatment == "OS", "OA", Treatment),
+    Treatment = factor(Treatment, levels = c("AC", "DT", "NR", "OA")),
+    VWC1_perc = as.double(VWC1_perc),
+    VWC2_perc = as.double(VWC2_perc),
+    VWC3_perc = as.double(VWC3_perc)
+  ) |>
+  rowwise() |> 
+  mutate(VWC_Mean = mean(c(VWC1_perc, VWC2_perc, VWC3_perc), na.rm = TRUE)) |> 
+  ungroup()
+
+SPAD_Data_Clean <- SPAD_Data_Raw |> 
+  filter(Dead_Alive == "Alive", !is.na(Tag_Num), Tag_Num != "") |> 
+  mutate(
+    Date = as.character(as.Date(Date)),
+    Treatment = trimws(as.character(Treatment)),
+    Treatment = ifelse(Treatment == "OS", "OA", Treatment),
+    Treatment = factor(Treatment, levels = c("AC", "DT", "NR", "OA")),
+    Leaf_Average = rowMeans(across(Leaf1:Leaf6), na.rm = TRUE)
+  )
+
+# summarize variables
+VWC_table <- Moist_Data_Clean |> 
+  group_by(Date, Treatment) |> 
+  summarise(
+    VWC_mean = mean(VWC_Mean, na.rm = TRUE),
+    VWC_se = sd(VWC_Mean, na.rm = TRUE) / sqrt(sum(!is.na(VWC_Mean))),
+    .groups = "drop"
+  )
+
+SPAD_summary <- SPAD_Data_Clean |> 
+  group_by(Date, Treatment) |> 
+  summarise(
+    SPAD_mean = mean(Leaf_Average, na.rm = TRUE), 
+    SPAD_se = sd(Leaf_Average, na.rm = TRUE) / sqrt(sum(!is.na(Leaf_Average))),
+    .groups = "drop"
+  )
+
+Height_table <- Height_Data_Clean |> 
+  group_by(Date, Treatment) |> 
+  summarise(
+    n = n(),
+    Ht_mean = mean(Seedling_Ht_cm, na.rm = TRUE),
+    Ht_se = sd(Seedling_Ht_cm, na.rm = TRUE) / sqrt(n),
+    .groups = "drop"
+  )
+
+# print table
+Table_1 <- Height_table |> 
+  left_join(VWC_table, by = c("Date", "Treatment")) |> 
+  left_join(SPAD_summary, by = c("Date", "Treatment")) |> 
+  mutate(
+    `Soil VWC (%)` = ifelse(is.na(VWC_se), sprintf("%.2f", VWC_mean), sprintf("%.2f ± %.2f", VWC_mean, VWC_se)),
+    `Leaf SPAD` = ifelse(is.na(SPAD_se), sprintf("%.2f", SPAD_mean), sprintf("%.2f ± %.2f", SPAD_mean, SPAD_se)),
+    `Sapling Height (cm)` = sprintf("%.2f ± %.2f", Ht_mean, Ht_se)
+  ) |> 
+  select(Date, Treatment, n, `Soil VWC (%)`, `Leaf SPAD`, `Sapling Height (cm)`)
+
+knitr::kable(Table_1)
+```
+
 ## ANOVA
 
 ### Question: Does soil moisture treatment influence leaf chlorophyll content (SPAD)? Does leaf chlorophyll content change between October 8th, 2026, and October 15th, 2026? Is there an interaction effect between the soil moisture treatment and the date on SPAD?
@@ -457,90 +543,4 @@ grid.text(
   label = "band represents the 95% confidence interval.",
   x = 0.04, y = 0.064, just = "left", gp = gpar(fontsize = 9)
 )
-```
-
-## Additional Table for Paper
-
-The code below represents the summary statistics table that I will be displaying in my paper. The table will be created in Google Sheets and pasted onto my paper afterwards.
-
-### Summary Statistics
-
-```{r}
-## table title: Soil Moisture, Leaf Chlorophyll, and Quercus agrifolia Sapling Height Across Microhabitats Before and After Rainfall
-
-## caption (which will be typed straight into the doc): Table 1. Sample size (n) and mean ± 1 SE for soil volumetric water content (VWC, %), leaf chlorophyll content (SPAD), and Quercus agrifolia sapling height (cm) before (October 8, 2026; n = 24) and after (October 15, 2026; n = 33) rainfall across three microhabitats at Limestone Canyon, California: adult oak canopy (AC), downed tree (DT), and naturally recruited control (NR). NA indicates soil VWC was not recorded in NR plots on October 15, 2026.
-
-#ensure all datasets are clean
-Height_Data_Clean <- Height_Data_Raw |> 
-  filter(Dead_Alive == "Alive", !is.na(Seedling_Ht_cm)) |> 
-  mutate(
-    Date = as.character(as.Date(Date)),
-    Treatment = trimws(as.character(Treatment)),
-    Treatment = ifelse(Treatment == "OS", "OA", Treatment),
-    Treatment = factor(Treatment, levels = c("AC", "DT", "NR", "OA"))
-  )
-
-Moist_Data_Clean <- Moist_Data_Raw |> 
-  mutate(
-    Date = as.character(as.Date(Date)),
-    Date = ifelse(Date != "2026-10-08", "2026-10-15", Date),
-    Treatment = trimws(as.character(Treatment)),
-    Treatment = ifelse(Treatment == "OS", "OA", Treatment),
-    Treatment = factor(Treatment, levels = c("AC", "DT", "NR", "OA")),
-    VWC1_perc = as.double(VWC1_perc),
-    VWC2_perc = as.double(VWC2_perc),
-    VWC3_perc = as.double(VWC3_perc)
-  ) |>
-  rowwise() |> 
-  mutate(VWC_Mean = mean(c(VWC1_perc, VWC2_perc, VWC3_perc), na.rm = TRUE)) |> 
-  ungroup()
-
-SPAD_Data_Clean <- SPAD_Data_Raw |> 
-  filter(Dead_Alive == "Alive", !is.na(Tag_Num), Tag_Num != "") |> 
-  mutate(
-    Date = as.character(as.Date(Date)),
-    Treatment = trimws(as.character(Treatment)),
-    Treatment = ifelse(Treatment == "OS", "OA", Treatment),
-    Treatment = factor(Treatment, levels = c("AC", "DT", "NR", "OA")),
-    Leaf_Average = rowMeans(across(Leaf1:Leaf6), na.rm = TRUE)
-  )
-
-# summarize variables
-VWC_table <- Moist_Data_Clean |> 
-  group_by(Date, Treatment) |> 
-  summarise(
-    VWC_mean = mean(VWC_Mean, na.rm = TRUE),
-    VWC_se = sd(VWC_Mean, na.rm = TRUE) / sqrt(sum(!is.na(VWC_Mean))),
-    .groups = "drop"
-  )
-
-SPAD_summary <- SPAD_Data_Clean |> 
-  group_by(Date, Treatment) |> 
-  summarise(
-    SPAD_mean = mean(Leaf_Average, na.rm = TRUE), 
-    SPAD_se = sd(Leaf_Average, na.rm = TRUE) / sqrt(sum(!is.na(Leaf_Average))),
-    .groups = "drop"
-  )
-
-Height_table <- Height_Data_Clean |> 
-  group_by(Date, Treatment) |> 
-  summarise(
-    n = n(),
-    Ht_mean = mean(Seedling_Ht_cm, na.rm = TRUE),
-    Ht_se = sd(Seedling_Ht_cm, na.rm = TRUE) / sqrt(n),
-    .groups = "drop"
-  )
-
-# print table
-Table_1 <- Height_table |> 
-  left_join(VWC_table, by = c("Date", "Treatment")) |> 
-  left_join(SPAD_summary, by = c("Date", "Treatment")) |> 
-  mutate(
-    `Soil VWC (%)` = ifelse(is.na(VWC_se), sprintf("%.2f", VWC_mean), sprintf("%.2f ± %.2f", VWC_mean, VWC_se)),
-    `Leaf SPAD` = ifelse(is.na(SPAD_se), sprintf("%.2f", SPAD_mean), sprintf("%.2f ± %.2f", SPAD_mean, SPAD_se)),
-    `Sapling Height (cm)` = sprintf("%.2f ± %.2f", Ht_mean, Ht_se)
-  ) |> 
-  select(Date, Treatment, n, `Soil VWC (%)`, `Leaf SPAD`, `Sapling Height (cm)`)
-
-knitr::kable(Table_1)
 ```
